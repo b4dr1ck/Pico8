@@ -38,6 +38,7 @@ end
 function init_player()
  mapw=256
  maph=128
+ weather=0  --* 0=sun,1=rain,2=fog,3=dark,4=snow
  day=1
  ondock=false
  
@@ -56,50 +57,47 @@ function init_player()
   state="idle",
   speed=1,
   fishfight=false,
-  inputtimer=10,
+  inputtimer=0,
+  inputdx=0,
+  inputdy=0,
  }
- 
+
+shopitems=[[img=32,name=silver s,cost=0,cat=hook
+img=33,name=silver m,cost=20,cat=hook
+img=34,name=silver l,cost=40,cat=hook
+img=35,name=red s,cost=10,cat=hook
+img=36,name=red m,cost=30,cat=hook
+img=37,name=red l,cost=50,cat=hook
+img=38,name=gold s,cost=20,cat=hook
+img=39,name=gold m,cost=50,cat=hook
+img=40,name=gold l,cost=80,cat=hook
+img=16,name=woody ralph,min_dist=12,max_dist=32,spd=0.1,col=4,cost=0,cat=rod
+img=17,name=carbon guy,min_dist=14,max_dist=48,spd=0.25,col=13,cost=100,cat=rod
+img=18,name=red stiff,min_dist=16,max_dist=64,spd=0.5,col=8,cost=200,cat=rod
+img=19,name=special one,min_dist=18,max_dist=96,spd=1,col=3,cost=300,cat=rod
+img=20,name=pink lady,min_dist=18,max_dist=48,spd=0.5,col=14,cost=250,cat=rod
+img=48,name=worms,cost=0,cat=bait,amount=1
+img=49,name=maggots,cost=3,cat=bait,amount=1
+img=50,name=bread,cost=5,cat=bait,amount=1
+img=51,name=corn,cost=5,cat=bait,amount=1
+img=52,name=locust,cost=10,cat=bait,amount=1
+img=53,name=beetle,cost=15,cat=bait,amount=1
+img=54,name=boilies,cost=20,cat=bait,amount=1
+img=24,desc=see the fishes,name=sonar,cost=500,cat=tool
+img=25,desc=catch bigger fishes,name=catcher,cost=200,cat=tool
+img=26,desc=store more fishes,name=bucket,max=14,cost=80,cat=tool,amount=1
+img=27,desc=catch crustaceans too,name=lobster trap,cost=120,cat=tool
+img=28,desc=alarm on bite,name=beeper,cost=100,cat=tool]]
+
  items={
   money=0,
---  fish={
---  {img=128,weight=10,size=100,w=8,h=8,name="crimson sailor",money=2},
---  {img=129,weight=10,size=100,w=8,h=8,name="crimson sailor",money=4},
---  {img=130,weight=10,size=100,w=8,h=8,name="crimson sailor",money=5},
---  },
   fish={},
   fish_max=5,--depends on bucket
   bait={},
   hook={},
   rod={},
   tool={},
-  shop={
-	  {img=32,name="silver s",cost=1,cat="hook"},
-	  {img=33,name="silver m",cost=1,cat="hook"},
-	  {img=34,name="silver l",cost=1,cat="hook"},
-	  {img=35,name="red s",cost=1,cat="hook"},
-	  {img=36,name="red m",cost=1,cat="hook"},
-	  {img=37,name="red l",cost=1,cat="hook"},
-	  {img=38,name="gold s",cost=1,cat="hook"},
-	  {img=39,name="gold m",cost=1,cat="hook"},
-	  {img=40,name="gold l",cost=1,cat="hook"}, 
-   {img=16,name="woody ralph",min_dist=12,max_dist=32,spd=0.1,col=4,cost=1,cat="rod"},
-   {img=17,name="carbon guy",min_dist=14,max_dist=48,spd=0.25,col=13,cost=1,cat="rod"},
-   {img=18,name="red stiff",min_dist=16,max_dist=64,spd=0.5,col=8,cost=1,cat="rod"},
-   {img=19,name="special one",min_dist=18,max_dist=96,spd=1,col=3,cost=1,cat="rod"},
-   {img=20,name="pink lady",min_dist=18,max_dist=48,spd=0.5,col=14,cost=1,cat="rod"},
-	  {img=48,name="worms",cost=0,cat="bait",amount=1},
-	  {img=49,name="maggots",cost=1,cat="bait",amount=1},
-	  {img=50,name="bread",cost=1,cat="bait",amount=1},
-	  {img=51,name="corn",cost=1,cat="bait",amount=1},
-	  {img=52,name="locust",cost=1,cat="bait",amount=1},
-	  {img=53,name="beetle",cost=1,cat="bait",amount=1},
-	  {img=54,name="boilies",cost=1,cat="bait",amount=1},
-	  {img=24,desc="see the fishes",name="sonar",cost=1,cat="tool"},
-	  {img=25,desc="catch bigger fishes",name="catcher",cost=1,cat="tool"},
-	  {img=26,desc="store more fishes", name="bucket",cost=1,cat="tool",amount=1},
-	  {img=27,desc="catch crustaceans too",name="lobster trap",cost=1,cat="tool"},
-	  {img=28,desc="alarm on bite",name="beeper",cost=1,cat="tool"},
-  },
+  shop={},
   active_bait=1,
   active_hook=1,
   active_rod=1,
@@ -114,6 +112,11 @@ function init_player()
   img=6,
  } 
  
+ --* create shop items
+ for d in all(split(shopitems,"\n")) do
+	 add(items.shop,create_item(d))
+	end
+
  --* init items
  for item in all(items.shop) do
   if item.img == 26 or 
@@ -273,6 +276,9 @@ function update_player()
   if btnp(❎) then
    player.fishfight=true
 		 bobber.fish.moveduration[1]=bobber.fish.moveduration[2]
+   player.inputtimer=0
+   player.inputdx=0
+   player.inputdy=0
   end
  end
  
@@ -361,35 +367,61 @@ function update_player()
 		 if btnp(⬇️) then dy += 1 end
   
    --**** diagonal move
-   if dx != 0 and dy != 0 then
-    if dx == fishdx or dy == fishdy then
-     player.inputtimer-=1
-     if dy == fishdy and 
-        dx == fishdx and
-			     player.inputtimer > 0 
-			  then
-				  fish.moveindex+=1
-				  fish.moveduration[1]=fish.moveduration[2]     
-				  player.inputtimer=10
+   if fishdx != 0 and fishdy != 0 then
+    local matched=false
+    if player.inputtimer > 0 then
+     if dx == 0 and dy == 0 then
+      player.inputtimer-=1
+      if player.inputtimer <= 0 then
+       reset_bobber(fish)
+      end
+     else
+      dx+=player.inputdx
+      dy+=player.inputdy
+      if dx == fishdx and dy == fishdy then
+       matched=true
+      else
+       reset_bobber(fish)
+      end
+     end
+    elseif dx != 0 and dy != 0 then
+     if dx == fishdx and dy == fishdy then
+      matched=true
+     else
+      reset_bobber(fish)
+     end
+    elseif dx != 0 or dy != 0 then
+     if (dx == fishdx and dy == 0) or
+        (dx == 0 and dy == fishdy) then
+      player.inputdx=dx
+      player.inputdy=dy
+      player.inputtimer=10
+     else
+      reset_bobber(fish)
      end
     end
-    if player.inputtimer <= 0 and
-       dy != fishdy or
-       dx != fishdx  
-    then
-			  reset_bobber(fish)
+
+    if matched then
+     fish.moveindex+=1
+     fish.moveduration[1]=fish.moveduration[2]
+     player.inputtimer=0
+     player.inputdx=0
+     player.inputdy=0
     end
    --**** l/r/u/d move
-		 elseif dx != 0 or dy != 0 then
-		  if dx == fishdx and
-		     dy == fishdy
-		  then
-			  fish.moveindex+=1
-			  fish.moveduration[1]=fish.moveduration[2]
-			 else
-			  reset_bobber(fish)
-		  end
-		 end
+   else
+    player.inputtimer=0
+    player.inputdx=0
+    player.inputdy=0
+    if dx != 0 or dy != 0 then
+     if dx == fishdx and dy == fishdy then
+      fish.moveindex+=1
+      fish.moveduration[1]=fish.moveduration[2]
+     else
+      reset_bobber(fish)
+     end
+    end
+   end
 		 
 		 --*** update fish and bobber position
 		 local movespeed=fish.spd
@@ -470,6 +502,18 @@ end
 
 ----------------------------------
 
+--* create item out of string-data
+function create_item(data) 
+ item={}
+ for e in all(split(data,",")) do
+  local key_value=split(e,"=")
+  local key=key_value[1]
+  local value=key_value[2]
+  item[key]=value
+ end 
+ return item
+end
+
 --* set player direction
 function set_player_direction(dx,dy)
  if dx > 0 then
@@ -514,6 +558,9 @@ function reset_bobber(fish)
 	bobber.state=""
 	bobber.fish=nil
 	player.fishfight=false
+ player.inputtimer=0
+ player.inputdx=0
+ player.inputdy=0
 	
 	if fish then
 		fish.moveduration[1]=fish.moveduration[2]
@@ -888,15 +935,58 @@ function init_fish()
  
  --* create random fish objects on the map
  local all_fishdata=split(fishdata,"\n")
+ local fish_objects={}
+ for f in all(all_fishdata) do
+	 add(fish_objects,new_fish(0,0,f))
+	end
+	
+	local avail_fishes={}
+	for f in all(fish_objects) do
+	 local valid=0
+	 --** have bait?
+		for b in all(items.bait) do
+		 if has_value(f.baits,b.img) then
+			 valid+=1
+		 end
+		end
+		--** have hook?
+		for h in all(items.hook) do
+		 if has_value(f.hooks,h.img) then
+			 valid+=1
+		 end
+		end
+		--** what weather?
+  if has_value(f.weather,weather) 
+  then
+  	valid+=1
+  end
+    
+  if valid == 3 then
+	  add(avail_fishes,f)
+  end
+	end
+		
+ --*** each spawn needs its own fish and mutable state
+ local function copy_fish(value)
+	if type(value) != "table" then return value end
+	local copy={}
+	for k,v in pairs(value) do
+	 copy[k]=copy_fish(v)
+	end
+	return copy
+ end
+ --** spawn fishes on spawnchance
  local spawnchance=2
  for y=1,maph/8 do
   for x=1,mapw/8 do
-   if flr(rnd(spawnchance)) == 0 then
-			 add(fishes,new_fish(8*(x-1),8*(y-1),all_fishdata[randbi(1,#all_fishdata)]))
+	 if #avail_fishes > 0 and flr(rnd(spawnchance)) == 0 then
+		local new_fish=copy_fish(avail_fishes[randbi(1,#avail_fishes)])
+    new_fish.x=8*(x-1)
+    new_fish.y=8*(y-1)
+			 add(fishes,new_fish)
 			end
   end
  end
- 
 end
 
 function update_fish()
@@ -978,17 +1068,47 @@ fishdata=[[128;lemonnose;15;60;8;8;0.25;48,49,50,51,52,53,54;32,35,38;500;1,0,0,
 165;scalar;50;400;8;8;0.5;48,49,50,51,52,53,54;32,35,38;400;1,0,0,-1,-1,0,1,1;250;200;300;fish;0,1,2,3,4;1
 166;seastar;40;300;8;8;0.1;50,54;32,35,38;600;1,0,-1,0;150;200;500;invertebrate;0,1,2,3,4;2
 167;seacucumber;70;600;8;8;0.1;49,54;35,38;500;1,0,-1,0;180;220;500;invertebrate;0,1,2,3,4;2
-168;shell;50;450;8;8;0.1;,48,49,51,54;32,35,38;400;-1,0,0,-1;100;200;400;invertebrate;0,1,2,3,4;2
+168;shell;50;450;8;8;0.1;48,49,51,54;32,35,38;400;-1,0,0,-1;100;200;400;invertebrate;0,1,2,3,4;2
 169;clam;40;350;8;8;0.125;52,53,54;38;500;-1,0,0,-1;150;100;300;invertebrate;1,2,3,4;2
 170;urchin;25;80;8;8;0.25;50,51,52,53,54;32,35,38;400;1,1,-1,-1;100;150;300;invertebrate;0,1,3;2
 171;dark urchin;35;90;8;8;0.3;50,51,52,53,54;35,38;400;-1,-1,1,1;150;250;400;invertebrate;1,3;2
 172;corals;45;120;8;8;0.1;54;32,35,38;300;0,-1,-1,1,-1,0;100;150;300;plant;1,3;0
 173;seagrass;30;50;8;8;0.1;49,50,51,52,53,54;32,35,38;100;0,1;200;250;150;plant;0,1,2,3,4;0
 174;seahorse;30;200;8;8;1.1;50,51,52,53,54;35,38;600;1,0,0,-1,1,1,-1,0,-1,1,1,-1,-1,0;150;500;150;fish;0,1,2,3,4;1
-175;dark seahorse;40;250;8;8;1.25;52,53,54;38;650;1,0,0,-1,1,1,-1,0,-1,1,1,-1,-1,0;100;500;150;fish;1,2,3,4;1]]
+175;dark seahorse;40;250;8;8;1.25;52,53,54;38;650;1,0,0,-1,1,1,-1,0,-1,1,1,-1,-1,0;100;500;150;fish;1,2,3,4;1
+176;sunny stripper;60;850;8;8;0.5;49,52,54;35,38;500;1,1,0,1,-1,-1,0,-1;150;300;150;fish;0,2,4;1
+177;sapphire bass;55;700;8;8;0.4;51,52,53,54;35,38;550;0,-1,1,0,1,1,-1,1,-1,0,0,1;125;350;150;fish;1,2,4
+178;trout;60;750;8;8;0.6;48,49,50,51,54;32,35,38;400;1,0,0,1,-1,0,0,-1;150;300;200;fish;0,1,2,3,4
+179;velvet discus;35;380;8;8;0.25;49,50,54;35,38;500;1,1,0,1,-1,0,-1,-1;125;350;150;fish;1,3,4
+180;creepcrawler;65;750;8;8;0.6;50,51,52,54;32,33,35,36,38,39;550;-1,0,1,-1,0,1,-1,-1;150;450;200;fish;3
+181;gloomeel;100;950;8;8;0.75;51,52,54;33,36,39;500;-1,0,1,1,0,-1,-1,1,0,1;125;500;150;fish;3
+182;ruby drop;30;250;8;8;0.5;49,50,51,52,53,54;32,38;600;1,0,-1,0,1,0,-1,0,0,-1;150;300;100;fish;0,1,2,3
+183;rusher;55;450;8;8;0.75;50,51,52,53,54;32,35,38;400;1,1,-1,0,-1,-1,1,-1;200;350;200;fish;0,1,4
+184;langolier;50;400;8;8;1;52,53,54;38;500;0,-1,-1,0,1,1,-1,-1,0,-1;160;400;150;fish;3,4
+185;flame snail;70;680;8;8;0.1;51,52,53,54;32,33,35,36,38,39;500;0,1,1,0,-1,0,0,-1,1,1;100;600;250;invertebrate;1,2,4
+186;blood snail;78;700;8;8;0.2;51,52,53,54;32,33,35,36,38,39;550;0,-1,1,-1,-1,0,0,-1;120;500;200;invertebrate;1,3,4
+187;brainbubb;50;50;8;8;0.25;54;38;350;1,0,-1,0,1,1;100;400;150;invertebrate;1,3
+188;blooder;90;850;8;8;0.6;50,52,54;35,39;500;-1,0,-1,1,1,-1,0,1;150;500;200;fish;0,1,3
+189;yellowsub;50;400;8;8;0.25;49,51,52,54;32,35,38;600;1,0,-1,-1,1,1,0,1;120;400;100;fish;0,1,2,4
+190;alvis;80;950;8;8;0.75;51,53,54;33,36,39;400;1,1,0,1,1,-1,-1,0,0,-1;150;300;180;fish;0,3
+191;durexa;15;10;8;8;0.1;48;33;150;1,0,0,-1;150;200;fish;3
+192;catfish;200;15000;16;8;0.6;52,53,54;34,37,40;600;-1,0,1,1,-1,-1,0,-1,1,-1,0,1,1,0;450;150;fish;0,3
+194;eerie snouter;220;20000;16;8;0.5;49,52,54;34,37,39,40;500;1,1,0,1,-1,0,1,-1,0,-1;500;200;fish;0,2,4
+196;big bass;180;10000;16;8;0.75;48,49,50,51,52,53,54;33,34,36,37,39,40;550;1,1,0,1,1,0,-1,0,0,-1,0,1;450;150;fish;0,1,3
+198;squid;220;15000;24;8;0.6;52,53,54;34,37,40;600;1,0,-1,0,0,1,0,-1,1,1,-1,-1;500;200;invertebrate;1,4
+201;happy moji;150;8000;16;8;0.5;52,53,54;39,40;500;0,-1,-1,-1,0,1,1,1,1,0,-1,0;400;100;fish;0
+203;ray;200;10500;16;8;1;53,54;34,37,40;600;1,0,-1,0,-1,-1,1,-1,0,-1;500;150;fish;0,3
+205;oarfish;350;30000;16;8;0.75;52,53,54;37,40;500;0,1,1,1,0,1,0,-1,1,-1;400;200;fish;3
+207;toxic blash;80;1000;8;8;1;53,54;37;400;1,-1,-1,1,1,1,-1,-1;500;150;fish;0,4
+208;pale gnathic;275;20000;16;8;0.5;51,53,54;34,37,40;550;0,1,1,0,-1,0,0,-1,1,0;500;200;fish;0,1,2
+210;koopator;150;20000;16;8;0.25;53,54;34,40;700;-1,-1,0,-1,1,1,1,0,0,1;450;250;fish;0,1
+212;sprinkler;210;18000;16;8;0.5;53,54;33,34,39,40;500;0,1,1,0,0,-1,-1,0;400;150;fish;0,1,3
+214;carp;180;20000;16;16;0.6;48,49,50,51,52,53,54;34,37,40;600;1,0,-1,0,-1,-1,0,1,1,-1;350;200;fish;0,1
+216;blobfish;150;10000;16;16;0.25;54;39,40;400;-1,0,0,-1,1,0,-1,0;450;250;fish;3
+218;dolphin;200;40000;16;8;1.1;53,54;37,40;600;1,0,-1,-1,-1,1,-1,0,1,-1,1,1;550;100;fish;0]]
 
 --*debug
---fishdata="128;lemonnose;10;50;8;8;0.25;48,49,50,51,52,53;32,35,38;500;1,0,-1,1,-1,0;120;300;200;fish;0,1,2,3,4"
+--fishdata="128;lemonnose;10;50;8;8;0.25;48,49,50,51,52,53;32,35,38;500;1,0,-1,1,1,1;120;300;200;fish;0,1,2,3,4"
 
 --* create new fish object function
 function new_fish(x,y,data)
@@ -1012,7 +1132,7 @@ function new_fish(x,y,data)
 	local moveduration=_data[12]
  local timetobite=_data[13]
  local cooldown=_data[14]
- local money=flr((size+weight)*1/100)
+ local money=ceil((size+weight)/100)
  local type=_data[15]
  local weather=split(_data[16],",")
  local anim=data[17]
@@ -1051,8 +1171,6 @@ function init_map()
  camx=0
  camy=0
  maptimer=0
- --* 0=sun,1=rain,2=fog,3=dark,4=snow
- weather=0
 end
 
 function update_map()
@@ -1294,14 +1412,20 @@ function update_hud()
         have_item=true
         --***** add 1 to amount if exist
         if i.amount != nil then
-        	i.amount+=1
- 		      items.money -= item.cost
-								 --***** calc fish max (bucket)
-								 for i in all(items.tool) do
-								 	if i.img == 26 then
-								 		items.fish_max = i.amount * 5
-								 	end 
-								 end
+         if (i.max != nil and i.amount < i.max) or
+            i.max == nil   
+         then
+	        	i.amount+=1
+	 		      items.money -= item.cost
+									 --***** calc fish max (bucket)
+									 for i in all(items.tool) do
+									 	if i.img == 26 then
+									 		items.fish_max = i.amount * 5
+									 	end 
+									 end
+									else 
+		  		    fishing_options.errormsg="maximum reached!"
+									end
         else
 	  		    fishing_options.errormsg="have you already!"
 	  		   end
@@ -1468,17 +1592,17 @@ function draw_hud()
 						print("\^o1ff\f7 ( "..item.amount.." )",camx+64,camy+120,1)		   
 		   end
 		   if item.desc != nil then
- 				 print(item.desc,camx+40,camy+110,1)
+ 				 print(item.desc,camx+40,camy+112,1)
 		   end
 				 print("\^o1ff\f7"..item.name,camx+40,camy+120,1)
 				 if fishing_options.layer == "shop" then
- 				 print("\^o1ff\f7( "..item.cost.."g )",camx+100,camy+120,1)
+ 				 print("\^o1ff\f7 "..item.cost.."g",camx+100,camy+120,1)
 				 end
 				 --**** show max fishes
 				 if fishing_options.layer == "fish" then
  				 print(#items.fish.."/".. items.fish_max,camx+100,camy+3,7)
  				 spr(13,camx+90,camy+3)
- 				 print(item.weight.."G "..item.size.."CM",camx+40,camy+110,1)
+ 				 print(item.weight.."G "..item.size.."CM",camx+40,camy+112,1)
 				 end
 		  end
 		 end
@@ -1490,7 +1614,7 @@ function draw_hud()
   
   --** error message
   if fishing_options.errormsg != "" then
-	  local yoffset=110
+	  local yoffset=112
    if fishing_options.layer=="menu" then
     yoffset=118
    end
@@ -1506,7 +1630,8 @@ function draw_hud()
 	 			not bobber.active and
 	 			not fishing_options.active and
 	 			not new_fish_menu.active and
-	 			not info_box.active
+	 			not info_box.active and 
+	 			not ondock
 	 then
 		 print("\f0⬅️➡️⬆️⬇️\f1 TO MOVE\n"..
 		 						"\f0❎\f1 FISHING OPTIONS\n"..
@@ -1539,6 +1664,8 @@ function draw_hud()
 	        info_box.active
 	 then
 	 	print("\f0🅾️\f1 TO CLOSE MENU",2+camx,120+camy,1)
+		elseif ondock then
+			print("\f0❎\f1 TO END THE DAY",2+camx,120+camy,1)
 		end
 	end
 	
@@ -1714,14 +1841,14 @@ aaa999a03b3333b30222015111c611c99919a4900df4ffd49992205500110105005050d702ee2e05
 011110d0ddee990a566666d060644449000244b36656500000d02e004922424205d5d5d006765100015559f01015501000228200003bbb0000249a0400dd1d01
 000100110020200004d6d40044449429033b3b3d0550560002e002d0042424200151d1500565510000ff1f0f050155000000820000000330000940090001100d
 00000000000000000044400004229200316663d000500056020000020000000000111100005510000f0f0f00500050500000220000000030000029200000d1d0
-00000000006000000000000000567655000222200011611000000056000d500d00000000000000000000000000c77c0000000000000000000066555000d00000
-000aaa000055000600000000012dd210022200000d165d100000088100d500d00094000000000000000000000c0000c000220000000000000ddddd5506060000
-07a799050c77c0d500d1d100ddedeed50ddd10880d100000088e88250555505044442e00090000000e000000c00dd00c0888800809000000d1de222507070000
-a197a9a9c8dddc505935345dd8e7ee50ddd7d8000516161d81e882210b33b330756442e00400000001000000d027ed0d818e8880009050062222222206007d00
-97977959d11d1d5066776761deeeee505add52820000006d8ee822503abb3b300011422e99aa000088ee000010ed2e012288222000aa99950660012200606770
-07977905011110d50534350d0dedeed555551200019166152222220033333050001124221999a9009888e800c00ded0c02222002099940000066222200077160
-009900000500500d00500500002dd20001510022d111115005005000011000d06575422244499999222888880c0000c000550000099400000055221100006760
-00000000000000000000000000000000020220005d5d5d00000000000055000544242220000000000000000000c1dc0000000000000000000550000000000000
+00000000006000000000000000567655000822200011611000000056000d500d00000000000000000000000000c77c00000000000000000055675650000d0000
+000aaa000055000600000000012dd210082200000d165d100000088100d500d00442000000000000000000000c0000c000220000000000000ddddd55006060dd
+07a799050c77c0d500d1d100ddedeed50ddd10880d100000088e88250555505044442e00090000000e000000c00dd00c0888800809000000d1dee22100707100
+a197a9a9c8dddc505935345dd8e7ee50ddd7d8000516161d81e882210b33b330756942e00400000001000000d027ed0d818e888000905006222222e2016007d0
+97977959d11d1d5066776761deeeee505add52820000006d8ee822503abb3b300011942e99aa000088ee000010ed2e012288222000aa999506700122d0060177
+07977905011110d50534350d0dedeed555551200019166152222220033333050001194221999a9009888e800c00ded0c022220020999400000662222d0017786
+009900000500500d00500500002dd20001510022d111115005005000011000d06575942244499999222888880c0000c0005500000994000000552211000d0676
+00000000000000000000000000005550020220005d5d5d00000000000055000544442220000000000000000000c1dc00000000000000000005500000000d0000
 0000000000000000000055656500000000006565000000dd000220000000000049942220000005656500000000011000066d0000028994000000000000008000
 002444244242220000022e222e2000000005d5d5d0000d500022220004d1009942044400000aaa7aa00000dd0001110077760000280000000000000000080008
 244924499424444d02e2222ddd2200d50bb3423b4b00d51002449494994449440000044000aa7aa7a7aa5d500001110677760000242424240000000000228e82
@@ -1735,9 +1862,9 @@ a197a9a9c8dddc505935345dd8e7ee50ddd7d8000516161d81e882210b33b330756442e004000000
 0065553355500006000228e2228222800009949a9494005500000a9a900000000000deeeeee0000000066ccccdcccdd100000000000000000000000000000000
 05555335333350550aa2822882222820004429949a994550000099a9a9000000000de6eee6ee00000ccccdddddddd11000000000000000000000000000000000
 5513355dd5ddd550919994949944420004142949499445d00009bbbbb990000000deeeee6776e000cc0ddd111111110000000000000000000000000000000000
-55d5ddd66dd666dd9999994944949a00022424494442215d00b33b3b333b00000deeeeeee6eee700111111110000051000000000000000000000000000000000
-0000067766d0000600049900000099a000222222222000000b33b3b3b3b3000ad1eeeeeeeee16ee0000000511000005500000000000000000000000000000000
-00066666dd000000000049aa0000499a0000510011550000b5333b3b3b333aa9eeeeeeee7e7e77e0000000051100000000000000000000000000000000000000
+55d5ddd66dd666dd9944994944949a00022424494442215d00b33b3b333b00000deeeeeee6eee700111111110000051000000000000000000000000000000000
+0000267766d000060004a900000099a000222222222000000b33b3b3b3b3000ad1eeeeeeeee16ee0000000511000005500000000000000000000000000000000
+0d667776dd000000000049aa0000499a0000510011550000b5333b3b3b333aa9eeeeeeee7e7e77e0000000000000000000000000000000000000000000000000
 00000000000000000000000000000000000000000000000051524222423b3990eedeeeeeed2eeee0000000000000000000000000000000000000000000000000
 0000000000000000000000000000000000000000000000005554949494444aa0ee1deeeedd1eeed0000000000000000000000000000000000000000000000000
 000000000000000000000000000000000000000000000000944949494942009a222ddddddd2eed20000000000000000000000000000000000000000000000000
