@@ -3,8 +3,6 @@ version 43
 __lua__
 
 function _init()
- state="mainmenu"
-
  init_player()
  init_fish()
 	init_particles()
@@ -15,36 +13,24 @@ function _init()
 end
 
 function _update60()
- if state == "mainmenu" or
-  		state == "help"
- then
-  update_mainmenu()
- else
-	 update_map()
-	 update_fish()
-	 update_hud()
-	 update_player()
-	 update_rod()
-	 update_particles()
- end
+ update_map()
+ update_fish()
+ update_hud()
+ update_player()
+ update_rod()
+ update_particles()
 end
 
 function _draw()
  cls()
- if state == "mainmenu" or
-    state == "help"
- then
-  draw_mainmenu()
- else
-	 draw_map()
-	 draw_particles()
-	 draw_fish()
-	 draw_player()
-	 draw_rod()
-	 draw_particles_foreground()
-	 drap_map_foreground()
-	 draw_hud()
-	end
+ draw_map()
+ draw_particles()
+ draw_fish()
+ draw_player()
+ draw_rod()
+ draw_particles_foreground()
+ drap_map_foreground()
+ draw_hud()
 end
 
 -->8
@@ -56,6 +42,13 @@ function init_player()
  weather=0  --* 0=sun,1=rain,2=fog,3=dark,4=snow
  day=1
  ondock=false
+ 
+ sounds={
+  pullline=false,
+  beeper=false,
+  fishfight=false,
+  cooldown=false,
+ }
  
  player={
   img=2,
@@ -116,7 +109,7 @@ img=62,offset=0,front=62,side=63,back=-1,name=brown beard,cost=60,cat=clothes
 img=29,offset=0,front=29,side=31,back=30,name=mustach,cost=100,cat=clothes]]
 
  items={
-  money=0,
+  money=10000,
   fish={},
   fish_max=5,--depends on bucket
   bait={},
@@ -173,7 +166,6 @@ function update_player()
     not player.charging and
     not fishing_options.active
  then
-  player.state="move"
   if dx != 0 then
     player.oldx = player.x
   	 player.x += dx * player.speed
@@ -189,11 +181,6 @@ function update_player()
 					player.y=player.oldy  	 
   	 end
 		end
- end
- 
- --** idle state
- if dx == 0 and dy == 0 then
-  player.state="idle"
  end
  
  --** end day
@@ -248,6 +235,7 @@ function update_player()
  			not bobber.active and
  			not player.charging
  then
+  sfx(0)
   aim_cursor.active = false
   player.charging = true
   player.chargepower = 0
@@ -261,7 +249,9 @@ function update_player()
   --*** on release
   else 
    player.charging = false
-     
+   sounds.beeper = false
+   sfx(-1) 
+   sfx(1)  
    local angle = atan2(aim_cursor.x - player.x, aim_cursor.y - player.y)
    local dist = items.rod[items.active_rod].min_dist + ( items.rod[items.active_rod].max_dist -  items.rod[items.active_rod].min_dist) * player.chargepower
    local target_x = player.x + cos(angle) * dist     
@@ -302,7 +292,7 @@ function update_player()
    end
   end
  end
- 
+  
  --** player reaction
  if bobber.fish and
 			 not player.fishfight
@@ -315,6 +305,7 @@ function update_player()
 	 
 	 ---*** start fight on button press
   if btnp(❎) then
+   sfx(-1)
    player.fishfight=true
 		 bobber.fish.moveduration[1]=bobber.fish.moveduration[2]
    player.inputtimer=0
@@ -325,6 +316,17 @@ function update_player()
  
  --** the fight
  if player.fishfight then
+	 if not sounds.fishfight and
+	    not sounds.pullline
+	 then
+	  sfx(-1)
+	  sfx(11)
+	  sounds.fishfight=true
+	  sounds.cooldown=false
+	 end
+	 
+	 bobber.col=8 -- reset color
+	  
   local fish=bobber.fish
   local fishdx=fish.movepattern[fish.moveindex][1]
   local fishdy=fish.movepattern[fish.moveindex][2]
@@ -339,7 +341,7 @@ function update_player()
   elseif playerdx != 0 then
    set_player_direction(sgn(playerdx),0)
   end
-
+  
   --*** handle stamina and cooldown
   fish.stamina[1]-=1
   if fish.stamina[1] <= 0 then
@@ -347,15 +349,30 @@ function update_player()
 	  fishdy=0
 	  fish.stamina[1]=0
 	  fish.cooldown[1]-=1
+
+	  if not sounds.cooldown then
+	   sfx(-1)
+	   sfx(15)
+	   sounds.cooldown=true
+	  end
 	  
 	  -- *** pull the line
 			if btn(❎) then
+    if not sounds.pullline and
+       sounds.cooldown
+    then  
+     sfx(-1)
+     sfx(13)
+     sounds.pullline=true
+     sounds.fishfight=false
+    end
 			 local playerangle=atan2(player.x-bobber.x,player.y-bobber.y)
 			 local dist=flr(sqrt((player.x-bobber.x)^2+(player.y-bobber.y)^2))
 				bobber.x+=cos(playerangle)*items.rod[items.active_rod].spd
 				bobber.y+=sin(playerangle)*items.rod[items.active_rod].spd
 				fish.x=bobber.x
 				fish.y=bobber.y
+				
 				-- **** got the fish!!!
 				if (dist <= items.rod[items.active_rod].min_dist/2) then
 				 if #items.fish < items.fish_max then
@@ -363,6 +380,8 @@ function update_player()
 				     (fish.size >= 150 and has_item(25,"tool"))
 				  then
 						 add(items.fish,fish)
+						 sfx(-1)
+						 sfx(12)
 					  new_fish_menu.active=true
 					  new_fish_menu.fish = fish
 	 					del(fishes,fish)
@@ -371,12 +390,16 @@ function update_player()
 						 info_box.text1="the fish is too big"
 						 info_box.text2="you need a catcher"
 						 info_box.active=true
+						 sfx(-1)
+						 sfx(8)
 	 				end
 					else
 					 info_box.title="bucket full!"
 					 info_box.text1="you can not keep the fish"
 					 info_box.text2="your bucket is full"
 					 info_box.active=true
+					 sfx(-1)
+ 				 sfx(8)
 					end
 
 				 bobber.active = false
@@ -388,9 +411,10 @@ function update_player()
 	  
 	  --**** reset stamina
 	  if fish.cooldown[1] == 0 then
-	  	 fish.cooldown[1] = fish.cooldown[2]
-	  	 fish.stamina[1] = fish.stamina[2]
-	  	 fish.moveduration[1] = fish.moveduration[2]
+  	 fish.cooldown[1] = fish.cooldown[2]
+  	 fish.stamina[1] = fish.stamina[2]
+  	 fish.moveduration[1] = fish.moveduration[2]
+  	 sounds.pullline=false
 	  end
   else 	  
 	  --*** handle moveduration 
@@ -432,7 +456,7 @@ function update_player()
       end
      end
     elseif dx != 0 and dy != 0 then
-     if dx == fishdx and dy == fishdy then
+		   if dx == fishdx and dy == fishdy then
       matched=true
      else
       reset_bobber(fish)
@@ -449,6 +473,7 @@ function update_player()
     end
 
     if matched then
+     sfx(5)
      fish.moveindex+=1
      fish.moveduration[1]=fish.moveduration[2]
      player.inputtimer=0
@@ -463,6 +488,7 @@ function update_player()
     if dx != 0 or dy != 0 then
      if dx == fishdx and dy == fishdy then
       fish.moveindex+=1
+      sfx(5)
       fish.moveduration[1]=fish.moveduration[2]
      else
       reset_bobber(fish)
@@ -636,6 +662,8 @@ function reset_bobber(fish)
 	  del(items.bait,bait)
 	 end
 	 
+	 sfx(-1)
+	 sfx(8)
 	 info_box.title="fish gone!"
 	 info_box.text1="you've lost the fish"
 	 info_box.text2="and your bait too..."
@@ -713,6 +741,7 @@ function update_rod()
 	  else
 	   bobber.state="idle"
 	   if spawn_waterring then
+     sfx(2) 
 		   add(water_rings,new_ring(bobber.x,bobber.y,2,0.1,120))
 		   spawn_waterring=false
 		  end
@@ -725,6 +754,7 @@ function update_rod()
  			bobber.active and
  			not player.fishfight
  then
+  sfx(3)
 		reset_bobber()
 	 spawn_waterring=true
  end
@@ -773,6 +803,10 @@ function draw_rod()
    
    --**** if has beeper
    if has_item(28,"tool") then
+    if not sounds.beeper then
+     sfx(14)
+     sounds.beeper = true
+    end
 	   if flr(time()*2) % 2 == 0 then
 		   bobber.col=9
 		  else
@@ -1042,7 +1076,7 @@ function init_fish()
  end
  
  --** spawn fishes on spawnchance
- local spawnchance=2
+ local spawnchance=1
  for y=1,maph/8 do
   for x=1,mapw/8 do
 	 if #avail_fishes > 0 and flr(rnd(spawnchance)) == 0 then
@@ -1058,6 +1092,7 @@ end
 function update_fish()
  --* duck movement
 		duck.angle += (rnd(0.04) - 0.02)
+		
 	 local dir=duck.angle%1
 	 if dir<0 then dir+=1 end
 	 -- ** img depends on angle
@@ -1174,7 +1209,7 @@ fishdata=[[128;lemonnose;15;60;8;8;0.25;48,49,50,51,52,53,54;32,35,38;500;1,0,0,
 218;dolphin;200;40000;16;8;1.1;53,54;37,40;600;1,0,-1,-1,-1,1,-1,0,1,-1,1,1;550;100;fish;0;1]]
 
 --*debug
---fishdata="128;lemonnose;10;50;8;8;0.25;48,49,50,51,52,53;32,35,38;500;1,0,-1,1,1,1;120;300;200;fish;0,1,2,3,4"
+fishdata="128;lemonnose;10;50;8;8;0.1;48,49,50,51,52,53;32,35,38;200;1,0,-1,0,0,1;120;300;200;fish;0,1,2,3,4;1"
 
 --* create new fish object function
 function new_fish(x,y,data)
@@ -1366,6 +1401,7 @@ function update_hud()
  			not new_fish_menu.active and
  			not info_box.active
  then
+  sfx(4)
  	aim_cursor.active = not aim_cursor.active
  	aim_cursor.x=player.x
  	aim_cursor.y=player.y+8
@@ -1380,6 +1416,7 @@ function update_hud()
  	
  	--** reset on new day
  	if blackscreen.active then
+	 	sfx(10) 
  		day+=1 
  		blackscreen.spd=-2
 	 	for f in all(items.fish) do
@@ -1387,6 +1424,8 @@ function update_hud()
 	 	end
 	 	items.fish={}
 	 	init_fish()
+ 	else
+	  sfx(7)
  	end
  end
  
@@ -1396,6 +1435,7 @@ function update_hud()
 			 new_fish_menu.active
  then
  	new_fish_menu.active=false
+  sfx(7)
  end
  
  --* fishing options
@@ -1410,6 +1450,7 @@ function update_hud()
 			 fishing_options.active and
 			 fishing_options.layer=="menu"
 	then
+  sfx(7)
 		fishing_options.active=false
 	end
  
@@ -1420,6 +1461,7 @@ function update_hud()
 	 if btnp(🅾️) then
     fishing_options.layer="menu"
 		  fishing_options.errormsg=""
+    sfx(7)
 	 end
 	 --*** menu navigation
   if fishing_options.layer=="menu" then
@@ -1443,6 +1485,7 @@ function update_hud()
 
 	  --**** enter menu
 	  if btnp(❎) then
+    sfx(6)
 	   if #items[fishing_options.menucat[fishing_options.menucatindex]] > 0 then
      fishing_options.layer=fishing_options.menucat[fishing_options.menucatindex]	    
  		  fishing_options.errormsg=""
@@ -1482,6 +1525,7 @@ function update_hud()
             i.max == nil   
          then
 	        	i.amount+=1
+	        	sfx(5)
 	 		      items.money -= item.cost
 									 --***** calc fish max (bucket)
 									 for i in all(items.tool) do
@@ -1490,19 +1534,23 @@ function update_hud()
 									 	end 
 									 end
 									else 
+				     	sfx(3)
 		  		    fishing_options.errormsg="maximum reached!"
 									end
         else
+        	sfx(3)
 	  		    fishing_options.errormsg="have you already!"
 	  		   end
        end
       end
       
       if not have_item then
+      	sfx(5)
 	      items.money -= item.cost
 	      add(items[item.cat],item)
 	     end
 	    else
+     	sfx(3)
 		    fishing_options.errormsg="too expensive!"
      end
 	   end 
@@ -1535,7 +1583,8 @@ function update_hud()
  
  --** end the day
  if btnp(❎) and ondock then
- 	blackscreen.active=true 
+ 	blackscreen.active=true
+ 	sfx(9) 
  end
  
  if blackscreen.active 
@@ -1754,44 +1803,6 @@ function draw_hud()
  
 end
 -->8
---main menu
-function init_mainmenu()
-end
-
-function update_mainmenu()
- if btnp(❎) and state == "help" 
- then
-  state="game"
- end
- 
- if btnp(❎) and state == "mainmenu" 
- then
-  state="help"
- end
-end
-
-function draw_mainmenu()
- if state=="mainmenu" then
-  print("just fishing",2,2,7)
---		draw_img(mainmenu_img)
-	elseif state=="help" then
-	 print("\^o1ff\f7how to play?",2,2,7)
-	 print("just fish until your bucket is\n"..
-	       "full and then end the day\n"..
-	       "to sell your fishes at the \f7dock\f5",2,16,5)
-  print("you can buy stuff at the \f7shop\f5\n"..
-        "to make your life easier",2,40,5)
-  print("move your player with the\n"..
-        "\f8⬅️➡️⬆️⬇️\f6 buttons\n\n"..
-        "open the options with the \f8❎\f6\n"..
-        "and start fishing with \f8🅾️\f6",2,64,6)         
-  print("for more details how to control\n"..
-        "the game 'toggle help' in the\n"..
-        "game menu by pressing \f8pause",2,100,6)        
-	end
-end
-
--->8
 -- utils
 
 --* sprite index
@@ -1858,25 +1869,7 @@ function tile_collision(x,y,offset,flag,size)
  return false
 end
 
---* draw_img
-function draw_img(colormap,size)
- if not size then
-  size=0
- end
-	local rows=split(colormap,"\n",false)
- for y,r in pairs(rows) do
-	 y-=1
-	 if r then
-	 	local columns=split(r,"",false) 
-	 	for x,c in pairs(columns) do
-	 	 if c != " " then
-		 	 x-=1
-		   rectfill(x,y,x+size,y+size,"0x"..c)
-		  end
-	 	end
-	 end
- end
-end
+
 __gfx__
 000000000000000000f7ff0000f7ff0000f7ff00000000004999999449999994a000a00a0007700000077000009999a000077000001110000000000000000000
 00000000008888000f1ff1f00ffffff00ffff1f0000000004222222442222224090090900076667000766670099a000000766670011100000000000000000000
@@ -2017,3 +2010,20 @@ __map__
 404049404040404040404840404055535353544a405540404048404045454747000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 4a4b40404b40404040404c40405453535354405540404049404c404546464747000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 404a40444044404040404a484055405554405540554040404040454546474745000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+__sfx__
+001100000e0500e050170501705020050200502a0502a05033050330503f0503f0503f0503f0503f0503f05000000000000000000000000000000000000000000000000000000000000000000000000000000000
+000300000d0500c0500c0500c0500c0500c0500d0500d0500e0501005011050130501505016050180501a0501c0501e050210502305026050290502b0502e050310503305035050380503b050000000000000000
+0003000022750287502c75031750367503b7503e7503d750007000070000700007000070000700007000070000700007000070000700007000070000700007000070000700007000070000700007000070000700
+00060000063500435003350083000c3000f300153001b30021300283002730022300193000b300053000330001300173001a30031300003002d3002c3002c300003001e3002c3000f30000300003000030000300
+000400000c05008050040500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+000600002b0502f050350503a05000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+000300000f75012750187500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00030000147500d750097500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+001300001a1501a1501015010150071500715000150001502b2002720026200282002d2003520039200352002420023200262002c200322003620037200312002620024200272002f200352002b2002620025200
+000500003a050370503505033050300502c0502905026050220501f0501a05017050150501305011050100500e0500d0500b05009050080500705006050050500505003050020500105001050000500005000700
+000500000205003050040500505005050060500705008050090500a0500a0500b0500c0500e0500f05011050120501405015050170501a0501d0502105024050280502c0502f0503205035050370503b0503e050
+000d001f20010240102b0303204037040360402e040230401f04022040270402e0503405037050330502705023050260502b0503105037040340402a0402204024040290402f0403402037020310102801020010
+00100000105500e5501055016550195502255023550215502355022550295502d5502d5502d55032550335503455035550355503655035550355503455033550315502e5502b540235401f530175300f5200b500
+000d001206730097300c7400b75005750077500c7500775005750097500c750067500a75008750057500775003730037200170000700007000070000700007000070000700007000070000700007000070000700
+001000043f0503f050240502405000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+001e00060475000000037500000001750027000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
