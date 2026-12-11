@@ -11,7 +11,6 @@ function _init()
  init_map()
  init_rod()
  init_hud()
-
 end
 
 function _update60()
@@ -42,7 +41,7 @@ end
 function init_player()
  mapw=256
  maph=128
- weather=0  --* 0=sun,1=rain,2=fog,3=dark,4=snow
+ weather=0 --* 0=sun,1=rain,2=fog,3=dark,4=snow
  day=1
  ondock=false
  
@@ -113,7 +112,7 @@ img=62,offset=0,front=62,side=63,back=-1,name=brown beard,cost=60,cat=clothes
 img=29,offset=0,front=29,side=31,back=30,name=mustach,cost=100,cat=clothes]]
 
  items={
-  money=0,
+  money=10000,
   fish={},
   fish_max=5,--depends on bucket
   bait={},
@@ -141,7 +140,7 @@ img=29,offset=0,front=29,side=31,back=30,name=mustach,cost=100,cat=clothes]]
  for d in all(split(shopitems,"\n")) do
 	 add(items.shop,create_item(d))
 	end
-
+	
  --* init items
  for item in all(items.shop) do
   if item.img == 26 or 
@@ -149,7 +148,8 @@ img=29,offset=0,front=29,side=31,back=30,name=mustach,cost=100,cat=clothes]]
 			  item.img == 32 or
 			  item.img == 48
 		then
-			add(items[item.cat],item)
+		 local new_item=copy_object(item)
+			add(items[item.cat],new_item)
 		end
  end
 end
@@ -1078,22 +1078,12 @@ function init_fish()
   end
 	end
 		
- --*** each spawn needs its own fish and mutable state
- local function copy_fish(value)
-		if type(value) != "table" then return value end
-		local copy={}
-		for k,v in pairs(value) do
-		 copy[k]=copy_fish(v)
-		end
-		return copy
- end
- 
  --** spawn fishes on spawnchance
  local spawnchance=2
  for y=1,maph/8 do
   for x=1,mapw/8 do
 	 if #avail_fishes > 0 and flr(rnd(spawnchance)) == 0 then
-		local new_fish=copy_fish(avail_fishes[randbi(1,#avail_fishes)])
+		local new_fish=copy_object(avail_fishes[randbi(1,#avail_fishes)])
     new_fish.x=8*(x-1)
     new_fish.y=8*(y-1)
 			 add(fishes,new_fish)
@@ -1480,10 +1470,12 @@ function update_hud()
   if fishing_options.layer=="menu" then
    --**** up/down
 	  if btnp(⬇️) then
+	   sfx(16)
 	   fishing_options.menucatindex+=1
 		  fishing_options.errormsg=""
 	  end
 	  if btnp(⬆️) then
+	   sfx(16)
 	   fishing_options.menucatindex-=1
 		  fishing_options.errormsg=""
 	  end
@@ -1504,16 +1496,19 @@ function update_hud()
  		  fishing_options.errormsg=""
  		 else
  		  fishing_options.errormsg="no items available"
+    	sfx(3)
 	   end
 	  end
 	  
 	 else
  	 --**** right/left
 	  if btnp(➡️) then
+	   sfx(16)
 	   items["active_"..fishing_options.layer]+=1
 		  fishing_options.errormsg=""
 	  end
 	  if btnp(⬅️) then
+	   sfx(16)
 	   items["active_"..fishing_options.layer]-=1
 		  fishing_options.errormsg=""
 	  end
@@ -1532,20 +1527,26 @@ function update_hud()
       for i in all(items[item.cat]) do
        if item.img == i.img then
         have_item=true
+        
         --***** add 1 to amount if exist
         if i.amount != nil then
          if (i.max != nil and i.amount < i.max) or
             i.max == nil   
          then
-	        	i.amount+=1
-	        	sfx(5)
-	 		      items.money -= item.cost
-									 --***** calc fish max (bucket)
-									 for i in all(items.tool) do
-									 	if i.img == 26 then
-									 		items.fish_max = i.amount * 5
-									 	end 
-									 end
+          if i.amount < 99 then
+           i.amount+=1
+		        	sfx(5)
+		 		      items.money -= item.cost
+										 --***** calc fish max (bucket)
+										 for i in all(items.tool) do
+										 	if i.img == 26 then
+										 		items.fish_max = i.amount * 5
+										 	end 
+										 end
+										else
+					     	sfx(3)
+			  		    fishing_options.errormsg="maximum reached!"
+										end
 									else 
 				     	sfx(3)
 		  		    fishing_options.errormsg="maximum reached!"
@@ -1560,7 +1561,8 @@ function update_hud()
       if not have_item then
       	sfx(5)
 	      items.money -= item.cost
-	      add(items[item.cat],item)
+	      local new_item=copy_object(item)
+	      add(items[item.cat],new_item)
 	     end
 	    else
      	sfx(3)
@@ -1590,9 +1592,9 @@ function update_hud()
 			 not ondock and
 			 not info_box.active
 	then
+  sfx(17)
 		fishing_options.active=true
  end
- 
  
  --** end the day
  if btnp(❎) and ondock then
@@ -1641,17 +1643,17 @@ function draw_hud()
  
  --* sonar map
  if has_item(24,"tool") then
-	 rect(camx+89,camy+1,camx+123,camy+19,7)
+	 rect(camx+92,camy+1,camx+125,camy+18,7)
 	 for i,f in pairs(fishes) do
-	  rect(camx+90+f.x/8,
+	  rect(camx+93+f.x/8,
 	  				 camy+2+f.y/8,
-	  				 camx+90+f.x/8,
+	  				 camx+93+f.x/8,
 	  				 camy+2+f.y/8,
 	  				 8)
 	 end
-  rect(camx+90+player.x/8,
+  rect(camx+93+player.x/8,
   				 camy+2+player.y/8,
-  				 camx+90+player.x/8,
+  				 camx+93+player.x/8,
   				 camy+2+player.y/8,
   				 11)
  end
@@ -1882,7 +1884,16 @@ function tile_collision(x,y,offset,flag,size)
  return false
 end
 
-
+--* make a copy of a table
+function copy_object(value)
+	if type(value) != "table" then return value end
+	local copy={}
+	for k,v in pairs(value) do
+	 copy[k]=copy_object(v)
+	end
+	return copy
+end
+ 
 __gfx__
 000000000000000000f7ff0000f7ff0000f7ff00000000004999999449999994a000a00a0007700000077000009999a000077000001110000000000000000000
 00000000008888000f1ff1f00ffffff00ffff1f0000000004222222442222224090090900076667000766670099a000000766670011100000000000000000000
@@ -2170,4 +2181,5 @@ __sfx__
 000d001206730097300c7400b75005750077500c7500775005750097500c750067500a75008750057500775003730037200170000700007000070000700007000070000700007000070000700007000070000700
 001000043f0503f050240502405000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 001e00060475000000037500000001750027000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-0013000004300043000c0000e00004300043000e0000f00004300043000d0000f0000430004300180000930009300212002a2001f20016300110000c0000a00009000060000400004000040000f5001050010500
+0004000023750043000c0000e00004300043000e0000f00004300043000d0000f0000430004300180000930009300212002a2001f20016300110000c0000a00009000060000400004000040000f5001050010500
+000400001d7501f75022750277502b7502f7500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
