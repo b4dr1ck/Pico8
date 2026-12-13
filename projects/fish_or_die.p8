@@ -39,6 +39,7 @@ end
 -- player
 
 function init_player()
+ cartdata("justfishing_by_badrick")
  mapw=256
  maph=128
  weather=0 --* 0=sun,1=rain,2=fog,3=dark,4=snow
@@ -112,7 +113,7 @@ img=62,offset=0,front=62,side=63,back=-1,name=brown beard,cost=60,cat=clothes
 img=29,offset=0,front=29,side=31,back=30,name=mustach,cost=100,cat=clothes]]
 
  items={
-  money=10000,
+  money=0,
   fish={},
   fish_max=5,--depends on bucket
   bait={},
@@ -152,6 +153,10 @@ img=29,offset=0,front=29,side=31,back=30,name=mustach,cost=100,cat=clothes]]
 			add(items[item.cat],new_item)
 		end
  end
+ 
+ --* load data from storage
+ load_data()
+ 
 end
 
 function update_player()
@@ -391,6 +396,7 @@ function update_player()
 				  if fish.size < 150 or
 				     (fish.size >= 150 and has_item(25,"tool"))
 				  then
+			  	 spawn_waterring=true
 						 add(items.fish,fish)
 						 sfx(-1)
 						 sfx(12)
@@ -592,6 +598,158 @@ function draw_player()
 end
 
 ----------------------------------
+function find_item(img)
+ for i in all(items.shop) do
+  if i.img == img then
+   return i
+  end
+ end
+end
+
+--* load data
+function load_data()
+ if dget(0) != 0 then 
+ 	day=dget(0) 
+ end
+ 
+ if dget(1) != 0 then 
+ 	weather=dget(1) 
+ end
+ 
+ if dget(2) != 0 then 
+ 	items.money=dget(2) 
+ end
+ 
+ index=3
+ --** rods
+ for i=1,6 do
+  if dget(index) != 0 then
+   local img=dget(index)
+   local item=copy_object(find_item(img))
+   if not has_item(img,"rod") then
+	  	add(items.rod,item)
+	  end
+  end
+	 index+=1
+ end
+ 
+ --** hooks
+  for i=1,9 do
+  if dget(index) != 0 then
+   local img=dget(index)
+   local item=copy_object(find_item(img))
+   if not has_item(img,"hook") then
+	  	add(items.hook,item)
+	  end
+  end
+	 index+=1
+ end
+ 
+ --** baits
+ for i=1,7 do
+  if dget(index) != 0 then
+   local img=dget(index)
+   local item=copy_object(find_item(img))
+
+   if not has_item(img,"bait") then
+    item.amount=dget(index+1)
+	  	add(items.bait,item)
+   else
+	   items.bait[i].amount=dget(index+1)
+   end
+  end
+	 index+=2
+ end
+ 
+ --** tools
+ for i=1,6 do
+	 if dget(index) != 0 then
+   local img=dget(index)
+   local item=copy_object(find_item(img))
+
+   if not has_item(img,"tool") then
+	   if i == 1 then
+	    item.amount = dget(index+1)
+	    index+=1
+	   end
+	  	add(items.tool,item)
+	  else
+	   if i == 1 then
+	    items.tool[i].amount = dget(index+1)
+	    index+=1
+	   end
+  	end
+	 end
+	 index+=1
+ end
+ 
+ --** clothes
+ for i=1,8 do
+  if dget(index) != 0 then
+   local img=dget(index)
+   local item=copy_object(find_item(img))
+   if not has_item(img,"clothes") then
+	  	add(items.clothes,item)
+	  end
+  end
+	 index+=1
+ end
+end
+
+--* save data
+function save_data()
+ --** misc
+ dset(0,day)
+ dset(1,weather)
+ dset(2,items.money)
+ 
+ index=3
+ 
+ --** rods
+ for i=1,6 do
+  if items.rod[i] then
+	  dset(index,items.rod[i].img)
+	 end
+	 index+=1
+ end
+
+ --** hooks
+ for i=1,9 do
+  if items.hook[i] then
+	  dset(index,items.hook[i].img)
+	 end
+	 index+=1
+ end
+ 
+ --** baits
+ for i=1,7 do
+  if items.bait[i] then
+	  dset(index,items.bait[i].img)
+	  dset(index+1,items.bait[i].amount)
+	 end
+	 index+=2
+ end
+ 
+ --** tools
+ for i=1,6 do
+  if items.tool[i] then
+	  dset(index,items.tool[i].img)
+	  if i == 1 then
+ 	  dset(index+1,items.tool[i].amount)
+		  index+=1
+	  end
+	 end
+	 index+=1
+ end
+ 
+ --** clothes
+ for i=1,8 do
+  if items.clothes[i] then
+	  dset(index,items.clothes[i].img)
+	 end
+	 index+=1
+ end
+end
 
 --* create item out of string-data
 function create_item(data) 
@@ -657,7 +815,7 @@ end
 
 --* reset bobber
 function reset_bobber(fish)
- --* reste states
+ --* reset states
 	bobber.active = false
 	bobber.state=""
 	bobber.fish=nil
@@ -665,6 +823,8 @@ function reset_bobber(fish)
  player.inputtimer=0
  player.inputdx=0
  player.inputdy=0
+ 
+ spawn_waterring=true
 	
 	if fish then
 		fish.moveduration[1]=fish.moveduration[2]
@@ -769,7 +929,6 @@ function update_rod()
  then
   sfx(3)
 		reset_bobber()
-	 spawn_waterring=true
  end
 end
 
@@ -1095,7 +1254,7 @@ end
 function update_fish()
  --* duck movement
 		duck.angle += (rnd(0.04) - 0.02)
-		
+
 	 local dir=duck.angle%1
 	 if dir<0 then dir+=1 end
 	 -- ** img depends on angle
@@ -1125,7 +1284,7 @@ function draw_fish()
  --* the duck
 	local duckx,ducky = get_spr_ind(duck.img)
 	pal(color_new(1))
- sspr(duckx,ducky,8,8,duck.x,duck.y+6,8,8,duck.flipimg,true)
+ sspr(duckx,ducky,8,8,duck.x,duck.y+6,duck.w,duck.h,duck.flipimg,true)
  pal()
  spr(duck.img,duck.x,duck.y,1,1,duck.flipimg)
 end
@@ -1427,6 +1586,7 @@ function update_hud()
 	 	end
 	 	items.fish={}
 	 	init_fish()
+	  save_data()
  	else
 	  sfx(7)
  	end
@@ -1597,7 +1757,9 @@ function update_hud()
  end
  
  --** end the day
- if btnp(❎) and ondock then
+ if btnp(❎) and ondock and
+    not info_box.active 
+ then
  	blackscreen.active=true
  	sfx(9) 
  end
@@ -1802,6 +1964,7 @@ function draw_hud()
 	--* black screen (on end day)
  if blackscreen.active then
   rectfill(camx,camy,camx+128,camy+blackscreen.h,0)
+	 spr(14,camx+2,camy+117)
  end
  
  --* info box
@@ -1894,15 +2057,24 @@ function copy_object(value)
 	return copy
 end
  
+--* aabb collision
+function aabb(obj1,obj2,offset) 
+ return(
+  obj1.x + offset < obj2.x + obj2.w - offset and
+  obj1.x + obj1.w - offset > obj2.x + offset and
+  obj1.y + offset < obj2.y + obj2.h - offset and
+  obj1.y + obj1.h - offset > obj2.y	+ offset 
+ )
+end
 __gfx__
-000000000000000000f7ff0000f7ff0000f7ff00000000004999999449999994a000a00a0007700000077000009999a000077000001110000000000000000000
-00000000008888000f1ff1f00ffffff00ffff1f0000000004222222442222224090090900076667000766670099a000000766670011100000000000000000000
-00700700820000280edffde00ffffff00ffffdff000000004111111441111114000aa000076777670767776799a0090007677767111110110000000000000000
-00077000800220080ffffff00ffffff00ffefff049999994424444244244442400a77a9a666667666666676699009a9066666766101111100000000000000000
-00077000800220080ff11ff00ffeeff00ffff100411111144244442442444424a9a77a00dd6666d0dd6666d099000900dd6666d0111111100000000000000000
-00700700820000288dfeefd88dffffd8088dfff0999999994111111441111114000aa000000000000000000099a0000000070007111110110000000000000000
-0000000000888800ff8888ff88888888088888ff44444444499999944999999409090090606070706d06d0d6099a000007000700010010000000000000000000
-0000000000000000ff2222fff222222f028888ff222222200244442044444444a00a000a70706060066d0d60009999a000070007000000000000000000000000
+000000000000000000f7ff0000f7ff0000f7ff00000000004999999449999994a000a00a0007700000077000009999a000077000001110001775711000000000
+00000000008888000f1ff1f00ffffff00ffff1f0000000004222222442222224090090900076667000766670099a000000766670011100001665611100000000
+00700700820000280edffde00ffffff00ffffdff000000004111111441111114000aa000076777670767776799a0090007677767111110111111111100000000
+00077000800220080ffffff00ffffff00ffefff049999994424444244244442400a77a9a666667666666676699009a9066666766101111101777777100000000
+00077000800220080ff11ff00ffeeff00ffff100411111144244442442444424a9a77a00dd6666d0dd6666d099000900dd6666d01111111017dd6d7100000000
+00700700820000288dfeefd88dffffd8088dfff0999999994111111441111114000aa000000000000000000099a0000000070007111110111766667100000000
+0000000000888800ff8888ff88888888088888ff44444444499999944999999409090090606070706d06d0d6099a0000070007000100100017dd6d7100000000
+0000000000000000ff2222fff222222f028888ff222222200244442044444444a00a000a70706060066d0d60009999a000070007000000001777777100000000
 00640000006d00000068000000630000006e000000690000000000000077700000000000000008200555555002dddd2000500500000000000000000000000000
 00640000006d00000068000000630000006e0000006900000000000000676600555555550000b300511111152405054200d00d00000000000000000000000000
 007040000070d00000708000007030000070e000007090000000000000dddd0058c8cc56000b3000510000152465654201d55d102e0000e220000002002e0000
@@ -2183,3 +2355,4 @@ __sfx__
 001e00060475000000037500000001750027000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 0004000023750043000c0000e00004300043000e0000f00004300043000d0000f0000430004300180000930009300212002a2001f20016300110000c0000a00009000060000400004000040000f5001050010500
 000400001d7501f75022750277502b7502f7500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+000300001a5501c5501e550205502255025550285502a5502a5500050000500005000050000500005000050000500005000050000500005000050000500005000050000500005000050000500005000050000500
