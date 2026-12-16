@@ -84,12 +84,12 @@ img=37,name=red l,cost=50,cat=hook
 img=38,name=gold s,cost=20,cat=hook
 img=39,name=gold m,cost=50,cat=hook
 img=40,name=gold l,cost=80,cat=hook
-img=16,name=woody ralph,desc=dist:12-32 spd:0.1,min_dist=12,max_dist=32,spd=0.1,col=4,cost=0,cat=rod
-img=17,name=carbon guy,desc=dist:14-48 spd:0.25,min_dist=14,max_dist=48,spd=0.25,col=13,cost=100,cat=rod
-img=18,name=red stiff,desc=dist:16-64 spd:0.5,min_dist=16,max_dist=64,spd=0.5,col=8,cost=200,cat=rod
-img=19,name=special one,desc=dist:18-96 spd:1,min_dist=18,max_dist=96,spd=1,col=3,cost=300,cat=rod
-img=20,name=pink lady,desc=dist:18-48 spd:0.5,min_dist=18,max_dist=48,spd=0.5,col=14,cost=250,cat=rod
-img=21,name=citrin rod,desc=dist:18-80 spd:0.75,min_dist=18,max_dist=80,spd=0.75,col=9,cost=280,cat=rod
+img=16,name=woody ralph,desc=di:12-32 sp:0.1 li:70,min_dist=12,max_dist=32,line_max=70,spd=0.1,col=4,cost=0,cat=rod
+img=17,name=carbon guy,desc=di:14-48 sp:0.25 li:90,min_dist=14,max_dist=48,line_max=90,spd=0.25,col=13,cost=100,cat=rod
+img=18,name=red stiff,desc=di:16-64 sp:0.5 li:100,min_dist=16,max_dist=64,line_max=100,spd=0.5,col=8,cost=200,cat=rod
+img=19,name=special one,desc=di:18-96 sp:1 li:128,min_dist=18,max_dist=96,line_max=128,spd=1,col=3,cost=300,cat=rod
+img=20,name=pink lady,desc=di:18-48 sp:0.5 li:90,min_dist=18,max_dist=48,line_max=90,spd=0.5,col=14,cost=250,cat=rod
+img=21,name=citrin rod,desc=di:18-80 sp:0.75 li:80,min_dist=18,max_dist=80,line_max=80,spd=0.75,col=9,cost=280,cat=rod
 img=48,name=worms,cost=0,cat=bait,amount=1
 img=49,name=maggots,cost=3,cat=bait,amount=1
 img=50,name=bread,cost=5,cat=bait,amount=1
@@ -449,9 +449,11 @@ function update_player()
 		 if btnp(⬆️) then dy -= 1 end
 		 if btnp(⬇️) then dy += 1 end
   
-   --*** fish is out of viewport
+   --*** fish distance > line_max
    local dist=flr(sqrt((player.x-fish.x)^2+(player.y-fish.y)^2))
-   if dist > 70 then
+   local rodmaxdist=items.rod[items.active_rod].line_max
+
+   if dist > rodmaxdist then
     reset_bobber(fish)
    end
   
@@ -1807,31 +1809,37 @@ function draw_hud()
  
  --* days
  print("\^o5ff\f7day "..day,2+camx,2+camy,7)
-
- --* weather
- spr(weather+8,camx+115,camy+1)
  
  --* money
- spr(15,camx+38,camy+1)
- print("\^o7ff\f9"..items.money.."g ",camx+48,camy+2)
+ spr(15,camx+30,camy+1)
+ print("\^o7ff\f9"..items.money.."g ",camx+40,camy+2)
 
  --* fishes
  spr(13,camx+70,camy+1)
  print("\^o1ff\f7"..#items.fish.."/"..items.fish_max,camx+80,camy+2)
  
+ local weatherx=camx+115
+	local weathery=camy+1
+  --* weather
+ if has_item(24,"tool") then
+		weatherx=camx+80
+		weathery=camy+10
+ end 
+ spr(weather+8,weatherx,weathery)
+ 
  --* sonar map
  if has_item(24,"tool") then
-	 rect(camx+92,camy+1,camx+125,camy+18,7)
+	 rect(camx+93,camy+1,camx+126,camy+18,7)
 	 for i,f in pairs(fishes) do
-	  rect(camx+93+f.x/8,
+	  rect(camx+94+f.x/8,
 	  				 camy+2+f.y/8,
-	  				 camx+93+f.x/8,
+	  				 camx+94+f.x/8,
 	  				 camy+2+f.y/8,
 	  				 8)
 	 end
-  rect(camx+93+player.x/8,
+  rect(camx+94+player.x/8,
   				 camy+2+player.y/8,
-  				 camx+93+player.x/8,
+  				 camx+94+player.x/8,
   				 camy+2+player.y/8,
   				 11)
  end
